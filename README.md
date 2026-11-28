@@ -14,7 +14,7 @@ My background includes five years of public-sector IT operations in air-gapped e
 
 ## Open-source contributions
 
-- **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** — Submitted Hermes Antigravity ACP as a community model-provider plugin. [Upstream PR #153182](https://github.com/NousResearch/hermes-agent/pull/153182).
+- **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** — Contributed Hermes Antigravity ACP to the community model-provider plugin catalog (merged upstream). [Upstream PR #153182](https://github.com/NousResearch/hermes-agent/pull/153182).
 - **[Strata](https://github.com/Niko1221/Strata)** — Contributed the shared expert arena for multi-GPU inference, included in [v0.1.30](https://github.com/Niko1221/Strata/releases/tag/v0.1.30). [PR #129](https://github.com/Niko1221/Strata/pull/129).
 
 ---
