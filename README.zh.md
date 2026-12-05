@@ -10,12 +10,13 @@
 
 ## 开源贡献
 
-- **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** — Hermes Antigravity ACP 已被社区插件目录收录。[已合并的 PR #153182](https://github.com/NousResearch/hermes-agent/pull/153182)。
+- **[Hermes Agent](https://github.com/NousResearch/hermes-agent)** — Hermes Antigravity ACP（[PR #153182](https://github.com/NousResearch/hermes-agent/pull/153182)）与 Hermes Kanban Capacity（[PR #162480](https://github.com/NousResearch/hermes-agent/pull/162480)）两款插件已被社区插件目录收录。
 - **[Strata](https://github.com/Niko1221/Strata)** — 共享专家内存区研究被上游采纳，并以 `--shared-expert-arena` 功能随 [v0.1.30](https://github.com/Niko1221/Strata/releases/tag/v0.1.30) 发布。[PR #129](https://github.com/Niko1221/Strata/pull/129)。
 
 ## 代表项目
 
 - **[Hermes Antigravity ACP](https://github.com/rhgo1749/hermes-antigravity-acp)** — 将 Antigravity 与 Hermes Agent 集成，重点关注会话可靠性、安全的工具调用边界及可复现的跨平台安装。
+- **[Hermes Kanban Capacity](https://github.com/rhgo1749/hermes-kanban-capacity)** — 基于只读 SQLite 统计且无核心覆写的 Hermes Desktop 仪表板标签页、CLI 命令与工具，用于查看和管理 Hermes Kanban 并发配置及本地/云端模型池用量。
 - **[多 GPU 推理研究](https://github.com/rhgo1749/qwen3.8-flash-next-strata-gpu-per-lane-recipe)** — 研究内存共享以及独立 GPU 通道与流水线推理在不同工作负载下的权衡。提供基于三张 RTX 5070 Ti 的原始测量数据、基准测试工具和可复现实验。
 - **CtrlHangul** — 旨在降低韩英输入及 AI 辅助开发过程中操作负担的 Android 键盘。（私有仓库）
 
