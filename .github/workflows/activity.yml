@@ -1,0 +1,35 @@
+name: Refresh activity
+
+on:
+  schedule:
+    - cron: "23 21 * * *" # 06:23 KST
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-activity
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Draw activity
+        run: python3 tools/build_activity.py assets
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_LOGIN: ${{ github.repository_owner }}
+      - name: Commit if the drawing changed
+        run: |
+          git add assets/habits-light.svg assets/habits-dark.svg
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Refresh activity"
+          git push
