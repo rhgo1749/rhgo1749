@@ -27,7 +27,6 @@ THEMES = {
 ACCENT = "#e8232a"
 MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 REDUCED = "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
-SPARK = "M0 -2.6Q0 0 1 0Q0 0 0 2.6Q0 0 -1 0Q0 0 0 -2.6Z"
 with (ROOT / "tools" / "digits.json").open(encoding="utf-8") as handle:
     DIGITS = json.load(handle)
 
@@ -114,17 +113,24 @@ def document(width, height, title, summary, css, body):
     )
 
 
+def star_path(radius):
+    return (
+        f"M0 {-2.6 * radius:.2f}Q0 0 {radius:.2f} 0Q0 0 0 {2.6 * radius:.2f}"
+        f"Q0 0 {-radius:.2f} 0Q0 0 0 {-2.6 * radius:.2f}Z"
+    )
+
+
 def dial(hours, theme):
-    cx, cy, inner, outer = 390, 270, 82, 202
+    cx, cy, inner, outer = 390, 250, 86, 188
     peak = max(hours) or 1
     peak_hour = max(range(24), key=lambda hour: hours[hour])
     ink, label_color = theme["ink"], theme["label"]
     parts = [
-        f'<circle cx="{cx}" cy="{cy}" r="{outer}" fill="none" stroke="{ink}" stroke-width="1.2" opacity=".3"/>'
+        f'<circle cx="{cx}" cy="{cy}" r="{outer}" fill="none" stroke="{ink}" stroke-width="1.2" opacity=".38"/>'
     ]
     for hour in range(24):
         start, end = -90 + hour * 15 + 1.5, -90 + (hour + 1) * 15 - 1.5
-        radius = inner + 7 + 102 * hours[hour] / peak
+        radius = inner + 7 + 80 * hours[hour] / peak
         p0, p1 = polar(cx, cy, inner, start), polar(cx, cy, radius, start)
         p2, p3 = polar(cx, cy, radius, end), polar(cx, cy, inner, end)
         fill = ACCENT if hour == peak_hour and hours[hour] else ink
@@ -138,62 +144,65 @@ def dial(hours, theme):
         tick_end = polar(cx, cy, outer + (10 if hour % 6 == 0 else 5), -90 + hour * 15)
         parts.append(
             f'<path d="M{tick_start[0]:.2f} {tick_start[1]:.2f}L{tick_end[0]:.2f} {tick_end[1]:.2f}" '
-            f'stroke="{ink}" stroke-width="1.2" opacity=".5"/>'
+            f'stroke="{ink}" stroke-width="1.2" opacity=".65"/>'
         )
         if hour % 6 == 0:
-            x, y = polar(cx, cy, outer + 34, -90 + hour * 15)
-            digits, digit_width = numeral(f"{hour:02d}", 15)
+            x, y = polar(cx, cy, outer + 30, -90 + hour * 15)
+            digits, digit_width = numeral(f"{hour:02d}", 20)
             parts.append(
-                f'<g transform="translate({x - digit_width / 2:.2f} {y + 5:.2f})" fill="{label_color}">{digits}</g>'
+                f'<g transform="translate({x - digit_width / 2:.2f} {y + 7:.2f})" fill="{label_color}">{digits}</g>'
             )
-    digits, digit_width = numeral(f"{peak_hour:02d}", 66)
-    parts.append(f'<g transform="translate({cx - digit_width / 2:.2f} {cy + 12})" fill="{ink}">{digits}</g>')
+    digits, digit_width = numeral(f"{peak_hour:02d}", 68)
+    parts.append(f'<g transform="translate({cx - digit_width / 2:.2f} {cy + 14})" fill="{ink}">{digits}</g>')
     parts.append(
-        f'<text x="{cx}" y="{cy + 43}" text-anchor="middle" class="tiny">PEAK HOUR · KST</text>'
+        f'<text x="{cx}" y="{cy + 44}" text-anchor="middle" class="tiny">PEAK · KST</text>'
     )
     parts.append(f'<g class="hand"><circle cx="{cx}" cy="{cy - outer}" r="5" fill="{ink}"/></g>')
     return "".join(parts), peak_hour
 
 
 def constellation(languages, theme):
-    named = [(name, share) for name, share in languages if share >= 0.03][:6]
+    named = [(name, share) for name, share in languages if share >= 0.005][:4]
+    if not named:
+        named = languages[:4]
     unnamed = [(name, share) for name, share in languages if (name, share) not in named]
     ink, label_color = theme["ink"], theme["label"]
     if not named:
         return "", []
     top = named[0][1]
-    left, right = 880, 1450
-    heights = [145, 275, 185, 295, 155, 270]
+    left, right = 860, 1460
+    heights = [148, 240, 178, 248]
     points, stars, labels = [], [], []
     for index, (name, share) in enumerate(named):
         x = left + (right - left) * (index / (len(named) - 1) if len(named) > 1 else 0.5)
         y = heights[index]
-        radius = 7 + 25 * math.sqrt(share / top)
+        radius = 7 + 16 * math.sqrt(share / top)
         points.append((x, y))
         stars.append(
             f'<g transform="translate({x:.2f} {y:.2f})"><path class="{"lead" if index == 0 else "star"}" '
             f'fill="{ACCENT if index == 0 else ink}" style="animation-delay:calc(var(--t0,0s) - {index * 1.3:.1f}s)" '
-            f'transform="scale({radius:.2f})" d="{SPARK}"/></g>'
+            f'd="{star_path(radius)}"/></g>'
         )
-        base = y + 2.6 * radius + 34
+        base = y + 2.6 * radius + 30
         labels.append(f'<text x="{x:.2f}" y="{base:.2f}" text-anchor="middle" class="label">{escape(name.upper())}</text>')
-        digits, digit_width = numeral(f"{round(share * 100)}%", 42)
+        pct = max(1, round(share * 100))
+        digits, digit_width = numeral(f"{pct}%", 38)
         labels.append(
-            f'<g transform="translate({x - digit_width / 2:.2f} {base + 52:.2f})" fill="{ink}">{digits}</g>'
+            f'<g transform="translate({x - digit_width / 2:.2f} {base + 46:.2f})" fill="{ink}">{digits}</g>'
         )
     sky = []
     for name, share in unnamed:
         seed = zlib.crc32(name.encode())
-        x, y = 820 + seed % 690, 48 + (seed >> 12) % 65
-        radius = 2.2 + 13 * math.sqrt(share)
+        x, y = 840 + seed % 640, 56 + (seed >> 12) % 52
+        radius = 2.6 + 9 * math.sqrt(share)
         sky.append(
-            f'<g transform="translate({x} {y})"><path class="star" fill="{ink}" opacity=".65" '
-            f'style="animation-delay:calc(var(--t0,0s) - {seed % 50 / 10}s)" transform="scale({radius:.2f})" d="{SPARK}"/></g>'
+            f'<g transform="translate({x} {y})"><path class="star" fill="{ink}" opacity=".55" '
+            f'style="animation-delay:calc(var(--t0,0s) - {seed % 50 / 10}s)" d="{star_path(radius)}"/></g>'
         )
     line = "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in points)
     thread = (
-        f'<path d="{line}" fill="none" stroke="{ink}" stroke-width="1.3" stroke-dasharray="2 9" '
-        'stroke-linecap="round" opacity=".42"/>'
+        f'<path d="{line}" fill="none" stroke="{ink}" stroke-width="1.4" stroke-dasharray="2 9" '
+        'stroke-linecap="round" opacity=".48"/>'
         f'<path class="bead" d="{line}" pathLength="100" fill="none" stroke="{ink}" stroke-width="4" '
         'stroke-dasharray="1.5 200" stroke-linecap="round"/>'
     )
@@ -201,18 +210,18 @@ def constellation(languages, theme):
 
 
 def build(hours, languages, theme):
-    width, height = 1600, 550
+    width, height = 1600, 560
     dial_art, peak_hour = dial(hours, theme)
     sky_art, named = constellation(languages, theme)
     commits = sum(hours)
     ink, label_color = theme["ink"], theme["label"]
     css = (
-        f".label{{font:500 19px {MONO};letter-spacing:.12em;fill:{label_color}}}"
+        f".label{{font:500 18px {MONO};letter-spacing:.12em;fill:{label_color}}}"
         f".unit{{font:500 16px {MONO};letter-spacing:.1em;fill:{label_color}}}"
-        f".tiny{{font:500 12px {MONO};letter-spacing:.14em;fill:{label_color}}}"
+        f".tiny{{font:500 13px {MONO};letter-spacing:.14em;fill:{label_color}}}"
         ".star{transform-box:fill-box;transform-origin:center;animation:twinkle 6.5s ease-in-out infinite}"
         ".lead{transform-box:fill-box;transform-origin:center;animation:twinkle 6.5s ease-in-out infinite}"
-        f".hand{{transform-origin:390px 270px;animation:sweep 24s linear var(--t0,0s) infinite}}"
+        f".hand{{transform-origin:390px 250px;animation:sweep 24s linear var(--t0,0s) infinite}}"
         ".bead{stroke-dashoffset:0;animation:thread 8s cubic-bezier(.6,0,.3,1) var(--t0,0s) infinite}"
         "@keyframes twinkle{0%,100%{opacity:.55}50%{opacity:1}}"
         "@keyframes sweep{to{transform:rotate(360deg)}}"
@@ -221,12 +230,12 @@ def build(hours, languages, theme):
     summary = (
         f"Of {commits} recent commits sampled from public repositories, most were made around {peak_hour:02d}:00 KST. "
         "Languages by code size in public repositories: "
-        + (", ".join(f"{name} {round(share * 100)}%" for name, share in named) or "no named languages")
+        + (", ".join(f"{name} {max(1, round(share * 100))}%" for name, share in named) or "no named languages")
         + ". Commit history is capped at 100 commits per repository."
     )
     captions = (
         f'<text x="390" y="{height - 24}" text-anchor="middle" class="unit">COMMITS BY HOUR · KST · {commits} RECENT COMMITS</text>'
-        f'<text x="1165" y="{height - 24}" text-anchor="middle" class="unit">LANGUAGES BY CODE SIZE · PUBLIC REPOSITORIES</text>'
+        f'<text x="1160" y="{height - 24}" text-anchor="middle" class="unit">LANGUAGES BY CODE SIZE · PUBLIC REPOSITORIES</text>'
     )
     return document(width, height, "Activity", summary, css, dial_art + sky_art + captions)
 

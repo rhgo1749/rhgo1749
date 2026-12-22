@@ -323,12 +323,12 @@ PAGES = {
         "support": "独立开发的可选支持。支持完全自愿，不会解锁任何功能或权益。",
     },
     "ja": {
-        "role": "独立系 AI 시스템 개발자",
+        "role": "独立系 AI システム開発者",
         "intro": [
-            "マルチ GPU による LLM 推論から信頼性の高いエージェント連携まで、AI インフラを構築と評価に取り組んでいます。",
+            "マルチ GPU による LLM 推論から信頼性の高いエージェント連携まで、AI インフラの構築と評価に取り組んでいます。",
             "公共機関の閉域網における5年間の IT 運用経験をもとに、信頼性、再現性、実用的なエンジニアリングを重視しています。",
         ],
-        "location": "서울, 한국",
+        "location": "ソウル、韓国",
         "selected": [
             {
                 "slug": "hermes-antigravity-acp",
@@ -444,7 +444,7 @@ def entry(item, prefix):
     lines = "<br>".join(escape(line) for line in item["lines"])
     return (
         f'<p><a href="{escape(item["url"], quote=True)}">'
-        f'{picture("type", f"{prefix}-{item['slug']}", item["title"], "1000")}</a><br>'
+        f'{picture("type", f"{prefix}-{item['slug']}", item["title"], "680")}</a><br>'
         f'{lines}<br><sub>{meta(item["meta"])}</sub></p>'
     )
 

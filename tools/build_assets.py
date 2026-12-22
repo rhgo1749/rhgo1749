@@ -6,16 +6,15 @@ webfont, raster image, or third-party service when GitHub renders them.
 
 import json
 import math
-import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from fontkit import outline
+from fontkit import outline, outline_with_bounds
 
 
 ROOT = Path(__file__).resolve().parent.parent
-SYNE = "Syne-ExtraBold.ttf"
-CINZEL = "Cinzel-Medium.ttf"
+DISPLAY = "Italiana-Regular.ttf"
+EDITORIAL = "Forum-Regular.ttf"
 REDUCED = "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
 THEMES = {
     "light": {"ink": "#15100f", "label": "#4a3f44", "paper": "#ffffff", "accent": "#e8232a"},
@@ -49,15 +48,16 @@ def spark(x, y, radius, color, delay=0):
     )
 
 
-def text_path(font, text, size, x, y, color, tracking=0):
-    path, width, _ = outline(font, text, size, tracking)
-    return f'<path transform="translate({x:.2f} {y:.2f})" d="{path}" fill="{color}"/>', width
+def centered_baseline(center_y, bounds):
+    if not bounds:
+        return center_y
+    return center_y - (bounds[1] + bounds[3]) / 2
 
 
 def tile(inner, theme):
     return (
-        f'<rect width="64" height="64" rx="14" fill="{theme["ink"]}"/>'
-        f'<g fill="none" stroke="{theme["paper"]}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'
+        f'<rect width="56" height="56" rx="13" fill="{theme["ink"]}"/>'
+        f'<g transform="scale(0.875)" fill="none" stroke="{theme["paper"]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'
         f'{inner}</g>'
     )
 
@@ -137,10 +137,10 @@ SECTIONS = {
 
 
 def section(slug, text, theme):
-    width, height, size = 1600, 150, 64
-    path, text_width, _ = outline(CINZEL, text.upper(), size, tracking=0.16)
+    width, height, size = 1600, 140, 62
+    path, text_width, _, bounds = outline_with_bounds(EDITORIAL, text.upper(), size, tracking=0.18)
     left, right = (width - text_width) / 2, (width + text_width) / 2
-    gap, y = 70, 75
+    gap, y = 72, 70
     css = (
         ".spark{transform-box:fill-box;transform-origin:center;animation:twinkle 5.4s ease-in-out infinite}"
         ".bead{stroke-dashoffset:-2;animation:travel 7s cubic-bezier(.6,0,.3,1) var(--t0,0s) infinite}"
@@ -158,36 +158,38 @@ def section(slug, text, theme):
     body = "".join(rules)
     body += spark(left - gap / 2, y, 4.6, theme["ink"], 0)
     body += spark(right + gap / 2, y, 4.6, theme["ink"], 2.7)
-    body += f'<path transform="translate({left:.2f} {y + size * 0.35:.2f})" d="{path}" fill="{theme["ink"]}"/>'
+    base_y = centered_baseline(y, bounds)
+    body += f'<path transform="translate({left:.2f} {base_y:.2f})" d="{path}" fill="{theme["ink"]}"/>'
     return document(width, height, text, f"{text} section divider", css, body)
 
 
 def project(slug, text, badge, theme):
-    width, height, badge_size, gap = 1000, 120, 64, 24
-    size = 48
-    path, text_width, _ = outline(SYNE, text, size, tracking=0.035)
-    if text_width > 840:
-        size = size * 840 / text_width
-        path, text_width, _ = outline(SYNE, text, size, tracking=0.035)
+    width, height, badge_size, gap = 1000, 96, 56, 24
+    size = 54
+    path, text_width, _, bounds = outline_with_bounds(EDITORIAL, text, size, tracking=0.09)
+    if text_width > 860:
+        size = size * 860 / text_width
+        path, text_width, _, bounds = outline_with_bounds(EDITORIAL, text, size, tracking=0.09)
     content_width = badge_size + gap + text_width
     x = (width - content_width) / 2
-    title_y = height / 2 + size * 0.35
-    body = f'<g transform="translate({x:.2f} {(height - badge_size) / 2})">{badge(theme)}</g>'
+    title_y = centered_baseline(height / 2, bounds)
+    body = f'<g transform="translate({x:.2f} {(height - badge_size) / 2:.2f})">{badge(theme)}</g>'
     body += f'<path transform="translate({x + badge_size + gap:.2f} {title_y:.2f})" d="{path}" fill="{theme["ink"]}"/>'
     return document(width, height, text, f"{text} project wordmark", "", body)
 
 
 def hero(theme):
     width, height = 1600, 900
-    title_path, title_width, _ = outline(SYNE, "GONUS", 220, tracking=0.035)
+    title_path, title_width, _, title_bounds = outline_with_bounds(DISPLAY, "GONUS", 210, tracking=0.14)
     title_x = (width - title_width) / 2
+    title_y = centered_baseline(635, title_bounds)
     ink, label_color, accent = theme["ink"], theme["label"], theme["accent"]
     css = (
         f".label{{font:500 18px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;fill:{label_color}}}"
-        f".handle{{font:500 24px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.18em;fill:{ink}}}"
+        f".handle{{font:500 22px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.22em;fill:{ink}}}"
         f".spark{{fill:{ink};transform-box:fill-box;transform-origin:center;animation:twinkle 6s ease-in-out infinite}}"
         f".orbit{{fill:none;stroke:{ink};stroke-width:1.2;opacity:.28;stroke-dasharray:2 14;stroke-linecap:round;"
-        "transform-origin:800px 330px;animation:spin 180s linear var(--t0,0s) infinite}"
+        "transform-origin:800px 320px;animation:spin 180s linear var(--t0,0s) infinite}"
         f".lane{{fill:none;stroke:{ink};stroke-width:1.5;stroke-dasharray:2 12;stroke-linecap:round;opacity:.42}}"
         f".bead{{fill:none;stroke:{accent};stroke-width:4;stroke-linecap:round;animation:travel 8s cubic-bezier(.6,0,.3,1) var(--t0,0s) infinite}}"
         "@keyframes twinkle{0%,100%{opacity:.08;transform:scale(.45)}50%{opacity:.9;transform:scale(1)}}"
@@ -201,12 +203,12 @@ def hero(theme):
     body = [f'<defs>{defs}</defs>']
     # A quiet construction grid gives the vector artwork a systems-drawing feel.
     for x in range(120, 1600, 80):
-        body.append(f'<path d="M{x} 130V520" stroke="{ink}" stroke-width="1" opacity=".035"/>')
-    for y in range(150, 521, 60):
-        body.append(f'<path d="M120 {y}H1480" stroke="{ink}" stroke-width="1" opacity=".035"/>')
-    body.append(f'<circle class="orbit" cx="800" cy="330" r="218"/>')
-    body.append(f'<circle class="orbit" cx="800" cy="330" r="158" style="animation-direction:reverse;animation-duration:240s"/>')
-    lane_y = [220, 330, 440]
+        body.append(f'<path d="M{x} 120V500" stroke="{ink}" stroke-width="1" opacity=".055"/>')
+    for y in range(140, 501, 60):
+        body.append(f'<path d="M120 {y}H1480" stroke="{ink}" stroke-width="1" opacity=".055"/>')
+    body.append('<circle class="orbit" cx="800" cy="320" r="214"/>')
+    body.append('<circle class="orbit" cx="800" cy="320" r="154" style="animation-direction:reverse;animation-duration:240s"/>')
+    lane_y = [210, 320, 430]
     node_x = [300, 520, 800, 1080, 1300]
     for index, y in enumerate(lane_y):
         body.append(f'<path class="lane" d="M300 {y}H1300" style="animation-delay:{index * 1.7}s"/>')
@@ -215,13 +217,13 @@ def hero(theme):
             radius = 7 if (index == 1 and node_index == 3) else 5
             body.append(f'<circle cx="{x}" cy="{y}" r="{radius}" fill="{color}" opacity="{.95 if color == accent else .72}"/>')
     for x in (520, 800, 1080):
-        body.append(f'<path d="M{x} 220V440" stroke="{ink}" stroke-width="1" opacity=".18" stroke-dasharray="2 10"/>')
-    body.append(f'<path class="bead" d="M300 330H1300" pathLength="100" stroke-dasharray="2 200"/>')
-    body.append(f'<circle cx="1080" cy="330" r="92" fill="url(#glow)"/>')
-    for x, y, radius, delay in [(210, 170, 4.5, 0), (1390, 190, 5.5, 1.4), (260, 470, 3.5, 2.8), (1340, 480, 4, 4.1), (800, 125, 4.5, 5.2)]:
+        body.append(f'<path d="M{x} 210V430" stroke="{ink}" stroke-width="1" opacity=".18" stroke-dasharray="2 10"/>')
+    body.append('<path class="bead" d="M300 320H1300" pathLength="100" stroke-dasharray="2 200"/>')
+    body.append('<circle cx="1080" cy="320" r="92" fill="url(#glow)"/>')
+    for x, y, radius, delay in [(210, 160, 4.5, 0), (1390, 180, 5.5, 1.4), (260, 460, 3.5, 2.8), (1340, 470, 4, 4.1), (800, 115, 4.5, 5.2)]:
         body.append(spark(x, y, radius, ink, delay))
-    body.append(f'<path transform="translate({title_x:.2f} 690)" d="{title_path}" fill="{ink}"/>')
-    body.append(f'<text x="800" y="770" text-anchor="middle" class="handle">@rhgo1749</text>')
+    body.append(f'<path transform="translate({title_x:.2f} {title_y:.2f})" d="{title_path}" fill="{ink}"/>')
+    body.append('<text x="800" y="772" text-anchor="middle" class="handle">@rhgo1749</text>')
     body.append(label(40, 52, "AI SYSTEMS", theme))
     body.append(label(1560, 52, "LLM INFRASTRUCTURE", theme, "end"))
     body.append(label(40, 866, "SEOUL · KST", theme))
@@ -238,35 +240,36 @@ def hero(theme):
 
 def stack_mark(name, theme):
     ink, accent = theme["ink"], theme["accent"]
+    frame = (
+        f'<rect x="28" y="28" width="104" height="104" rx="18" fill="none" stroke="{ink}" stroke-width="2.6"/>'
+        f'<circle cx="118" cy="42" r="3.8" fill="{accent}"/>'
+    )
     if name == "python":
-        art = (
-            f'<path d="M45 34H85V54H65V74H45V94H85" fill="none" stroke="{ink}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<path d="M115 126H75V106H95V86H115V66H75" fill="none" stroke="{ink}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<circle cx="85" cy="34" r="4" fill="{accent}"/>'
+        glyph = (
+            f'<path d="M56 54H84V68H68V82H56V96H84" fill="none" stroke="{ink}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'<path d="M104 106H76V92H92V78H104V64H76" fill="none" stroke="{ink}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>'
         )
     elif name == "javascript":
-        path, text_width, _ = outline(SYNE, "JS", 44, tracking=0.02)
-        art = (
-            f'<rect x="28" y="28" width="104" height="104" rx="18" fill="none" stroke="{ink}" stroke-width="3"/>'
-            f'<path transform="translate({80 - text_width / 2:.2f} 101)" d="{path}" fill="{ink}"/>'
-            f'<circle cx="124" cy="36" r="4" fill="{accent}"/>'
-        )
+        path, text_width, _, bounds = outline_with_bounds(EDITORIAL, "JS", 50, tracking=0.05)
+        base_y = centered_baseline(82, bounds)
+        glyph = f'<path transform="translate({80 - text_width / 2:.2f} {base_y:.2f})" d="{path}" fill="{ink}"/>'
     elif name == "cpp":
-        points = [(80 + 52 * math.cos(math.radians(a)), 80 + 52 * math.sin(math.radians(a))) for a in range(-90, 270, 60)]
-        edge = "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in points) + "Z"
-        path, text_width, _ = outline(SYNE, "C++", 32, tracking=0.01)
-        art = (
-            f'<path d="{edge}" fill="none" stroke="{ink}" stroke-width="3" stroke-linejoin="round"/>'
-            f'<path transform="translate({80 - text_width / 2:.2f} 91)" d="{path}" fill="{ink}"/>'
-            f'<circle cx="80" cy="80" r="4" fill="{accent}"/>'
-        )
+        path, text_width, _, bounds = outline_with_bounds(EDITORIAL, "C++", 40, tracking=0.02)
+        base_y = centered_baseline(82, bounds)
+        glyph = f'<path transform="translate({80 - text_width / 2:.2f} {base_y:.2f})" d="{path}" fill="{ink}"/>'
     else:
-        art = (
-            f'<rect x="25" y="35" width="110" height="90" rx="10" fill="none" stroke="{ink}" stroke-width="3"/>'
-            f'<path d="M45 65L62 80L45 95M75 95H110" fill="none" stroke="{ink}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<circle cx="115" cy="55" r="4" fill="{accent}"/>'
+        glyph = (
+            f'<path d="M52 66L70 80L52 94M80 94H108" fill="none" stroke="{ink}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>'
         )
-    return art
+    return frame + glyph
+
+
+STACK_LABELS = {
+    "python": "PYTHON",
+    "javascript": "JAVASCRIPT",
+    "cpp": "C++",
+    "shell": "SHELL",
+}
 
 
 def stack_icon(name, theme):
@@ -274,21 +277,22 @@ def stack_icon(name, theme):
         f".spark{{fill:{theme['ink']};transform-box:fill-box;transform-origin:center;animation:twinkle 6s ease-in-out infinite}}"
         "@keyframes twinkle{0%,100%{opacity:.1;transform:scale(.45)}50%{opacity:.9;transform:scale(1)}}"
     )
+    label_text = STACK_LABELS[name]
     body = stack_mark(name, theme)
     body += spark(140, 42, 3, theme["ink"], 1.2)
     body += spark(20, 122, 2.4, theme["ink"], 4.1)
     body += (
         f'<text x="80" y="182" text-anchor="middle" fill="{theme["label"]}" '
         'style="font:500 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.16em">'
-        f'{escape(name.upper())}</text>'
+        f'{escape(label_text)}</text>'
     )
-    return document(160, 192, name.upper(), f"{name.upper()} stack mark", css, body)
+    return document(160, 192, label_text, f"{label_text} stack mark", css, body)
 
 
 def export_digits():
     digits = {}
     for char in "0123456789,%":
-        path, width, _ = outline(CINZEL, char, 1000)
+        path, width, _ = outline(EDITORIAL, char, 1000)
         digits[char] = {"d": path, "advance": width}
     (ROOT / "tools" / "digits.json").write_text(json.dumps(digits, indent=2) + "\n", encoding="utf-8")
 

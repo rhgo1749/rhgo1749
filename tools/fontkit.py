@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import uharfbuzz as hb
+from fontTools.pens.boundsPen import BoundsPen
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
@@ -24,6 +25,12 @@ def _load(filename):
 
 def outline(filename, text, size, tracking=0.0):
     """Return (path_data, width, glyph_spans), with the baseline at y=0."""
+    path_data, width, spans, _ = outline_with_bounds(filename, text, size, tracking)
+    return path_data, width, spans
+
+
+def outline_with_bounds(filename, text, size, tracking=0.0):
+    """Return (path_data, width, glyph_spans, bounds), with the baseline at y=0."""
     hb_font, tt, glyph_set, order = _load(filename)
     missing = [char for char in text if char != " " and ord(char) not in tt.getBestCmap()]
     if missing:
@@ -36,13 +43,15 @@ def outline(filename, text, size, tracking=0.0):
 
     scale = size / tt["head"].unitsPerEm
     pen = SVGPathPen(glyph_set, ntos=lambda value: f"{value:.2f}".rstrip("0").rstrip("."))
+    bpen = BoundsPen(glyph_set)
     x = 0.0
     spans = []
     for info, position in zip(buffer.glyph_infos, buffer.glyph_positions):
         dx = x + position.x_offset * scale
-        glyph_set[order[info.codepoint]].draw(
-            TransformPen(pen, (scale, 0, 0, -scale, dx, -position.y_offset * scale))
-        )
+        transform = (scale, 0, 0, -scale, dx, -position.y_offset * scale)
+        glyph = glyph_set[order[info.codepoint]]
+        glyph.draw(TransformPen(pen, transform))
+        glyph.draw(TransformPen(bpen, transform))
         spans.append((x, position.x_advance * scale))
         x += position.x_advance * scale + tracking * size
-    return pen.getCommands(), x - tracking * size, spans
+    return pen.getCommands(), x - tracking * size, spans, bpen.bounds
