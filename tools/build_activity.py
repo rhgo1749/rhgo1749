@@ -1,18 +1,16 @@
-"""Draw the daily commit dial and public-repository language constellation.
+"""Draw the daily 24h commit spectrum and language distribution ledger.
 
-Only the Python standard library is used here so the same script can run in
-GitHub Actions. The font outlines for numerals are committed in digits.json.
+Only the Python standard library is used here so GitHub Actions can run it
+without installing dependencies. IBM Plex Mono outlines live in mono_glyphs.json.
 """
 
 import collections
 import datetime
 import json
-import math
 import os
 import subprocess
 import sys
 import urllib.request
-import zlib
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -20,15 +18,29 @@ from xml.sax.saxutils import escape
 ROOT = Path(__file__).resolve().parent.parent
 LOGIN = os.environ.get("GITHUB_LOGIN", "rhgo1749")
 LOCAL = datetime.timezone(datetime.timedelta(hours=9))  # Seoul, KST
-THEMES = {
-    "light": {"ink": "#15100f", "label": "#4a3f44"},
-    "dark": {"ink": "#f1ebe6", "label": "#b9aab1"},
-}
-ACCENT = "#e8232a"
-MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,monospace"
 REDUCED = "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
-with (ROOT / "tools" / "digits.json").open(encoding="utf-8") as handle:
-    DIGITS = json.load(handle)
+
+THEMES = {
+    "dark": {
+        "surface": "#161b22",
+        "ink": "#e6edf3",
+        "muted": "#8b949e",
+        "rule": "#30363d",
+        "accent": "#f59e0b",
+        "swatch_ops": ["1", ".84", ".56", ".38", ".24"],
+    },
+    "light": {
+        "surface": "#f6f8fa",
+        "ink": "#111827",
+        "muted": "#3f4750",
+        "rule": "#c5cdd6",
+        "accent": "#9a3412",
+        "swatch_ops": ["1", ".82", ".58", ".42", ".28"],
+    },
+}
+
+with (ROOT / "tools" / "mono_glyphs.json").open(encoding="utf-8") as handle:
+    GLYPHS = json.load(handle)
 
 QUERY = """
 query($login: String!, $since: GitTimestamp!) {
@@ -63,7 +75,7 @@ def fetch():
     request = urllib.request.Request(
         "https://api.github.com/graphql",
         data=json.dumps({"query": QUERY, "variables": {"login": LOGIN, "since": since}}).encode(),
-        headers={"Authorization": f"bearer {token}", "User-Agent": "gonus-profile-activity"},
+        headers={"Authorization": f"bearer {token}", "User-Agent": "gonus-profile-telemetry"},
     )
     with urllib.request.urlopen(request, timeout=60) as response:
         payload = json.load(response)
@@ -86,158 +98,133 @@ def fetch():
     return hours, languages
 
 
-def numeral(value, size):
-    text = value if isinstance(value, str) else f"{value:,}"
-    scale = size / 1000
-    x = 0.0
+def mono_text(text, size, x, y, fill, tracking=0.0, align="left", valign="middle"):
+    scale = size / 1000.0
+    step_extra = tracking * size
     parts = []
-    for char in text:
-        item = DIGITS[char]
-        parts.append(
-            f'<path transform="translate({x:.2f} 0) scale({scale:.5f})" d="{item["d"]}"/>'
-        )
-        x += item["advance"] * scale
-    return "".join(parts), x
+    cur_x = 0.0
+    min_y, max_y = None, None
+    for ch in text:
+        item = GLYPHS.get(ch) or GLYPHS.get("?") or GLYPHS[" "]
+        if item["d"]:
+            parts.append(f'<path transform="translate({cur_x:.2f} 0) scale({scale:.5f})" d="{item["d"]}"/>')
+        if item["bounds"]:
+            b1, b3 = item["bounds"][1] * scale, item["bounds"][3] * scale
+            min_y = b1 if min_y is None else min(min_y, b1)
+            max_y = b3 if max_y is None else max(max_y, b3)
+        cur_x += item["advance"] * scale + step_extra
+    width = max(0.0, cur_x - step_extra) if text else 0.0
+    tx = x
+    if align == "right":
+        tx = x - width
+    elif align == "center":
+        tx = x - width / 2
+    ty = y
+    if valign == "middle" and min_y is not None and max_y is not None:
+        ty = y - (min_y + max_y) / 2
+    return f'<g transform="translate({tx:.2f} {ty:.2f})" fill="{fill}">{"".join(parts)}</g>'
 
 
-def polar(cx, cy, radius, degrees):
-    angle = math.radians(degrees)
-    return cx + radius * math.cos(angle), cy + radius * math.sin(angle)
-
-
-def document(width, height, title, summary, css, body):
+def document(width, height, title, summary, body):
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-labelledby="title desc">\n'
         f'<title id="title">{escape(title)}</title><desc id="desc">{escape(summary)}</desc>\n'
-        f'<style>{css}{REDUCED}</style>{body}\n</svg>\n'
+        f"<style>{REDUCED}</style>{body}\n</svg>\n"
     )
 
 
-def star_path(radius):
-    return (
-        f"M0 {-2.6 * radius:.2f}Q0 0 {radius:.2f} 0Q0 0 0 {2.6 * radius:.2f}"
-        f"Q0 0 {-radius:.2f} 0Q0 0 0 {-2.6 * radius:.2f}Z"
-    )
-
-
-def dial(hours, theme):
-    cx, cy, inner, outer = 390, 250, 86, 188
+def build(hours, languages, t):
+    W, H = 1600, 480
+    total_commits = sum(hours)
     peak = max(hours) or 1
-    peak_hour = max(range(24), key=lambda hour: hours[hour])
-    ink, label_color = theme["ink"], theme["label"]
-    parts = [
-        f'<circle cx="{cx}" cy="{cy}" r="{outer}" fill="none" stroke="{ink}" stroke-width="1.2" opacity=".38"/>'
+    peak_hour = max(range(24), key=lambda h: hours[h])
+
+    el = [
+        f'<rect x="0" y="0" width="{W}" height="{H}" fill="{t["surface"]}" stroke="{t["rule"]}" stroke-width="1.2"/>',
+        mono_text("COMMIT ACTIVITY SPECTRUM  //  24H KST", 16, 28, 30, t["ink"], tracking=0.06),
+        mono_text(
+            f"PEAK {peak_hour:02d}:00 ({hours[peak_hour]})   ·   {total_commits} SAMPLED COMMITS",
+            16,
+            W - 28,
+            30,
+            t["accent"],
+            tracking=0.05,
+            align="right",
+        ),
+        f'<line x1="0" y1="56" x2="{W}" y2="56" stroke="{t["rule"]}" stroke-width="1"/>',
     ]
-    for hour in range(24):
-        start, end = -90 + hour * 15 + 1.5, -90 + (hour + 1) * 15 - 1.5
-        radius = inner + 7 + 80 * hours[hour] / peak
-        p0, p1 = polar(cx, cy, inner, start), polar(cx, cy, radius, start)
-        p2, p3 = polar(cx, cy, radius, end), polar(cx, cy, inner, end)
-        fill = ACCENT if hour == peak_hour and hours[hour] else ink
-        opacity = "" if hours[hour] else ' opacity=".25"'
-        parts.append(
-            f'<path{opacity} fill="{fill}" d="M{p0[0]:.2f} {p0[1]:.2f}L{p1[0]:.2f} {p1[1]:.2f}'
-            f'A{radius:.2f} {radius:.2f} 0 0 1 {p2[0]:.2f} {p2[1]:.2f}'
-            f'L{p3[0]:.2f} {p3[1]:.2f}A{inner} {inner} 0 0 0 {p0[0]:.2f} {p0[1]:.2f}Z"/>'
-        )
-        tick_start = polar(cx, cy, outer, -90 + hour * 15)
-        tick_end = polar(cx, cy, outer + (10 if hour % 6 == 0 else 5), -90 + hour * 15)
-        parts.append(
-            f'<path d="M{tick_start[0]:.2f} {tick_start[1]:.2f}L{tick_end[0]:.2f} {tick_end[1]:.2f}" '
-            f'stroke="{ink}" stroke-width="1.2" opacity=".65"/>'
-        )
-        if hour % 6 == 0:
-            x, y = polar(cx, cy, outer + 30, -90 + hour * 15)
-            digits, digit_width = numeral(f"{hour:02d}", 20)
-            parts.append(
-                f'<g transform="translate({x - digit_width / 2:.2f} {y + 7:.2f})" fill="{label_color}">{digits}</g>'
-            )
-    digits, digit_width = numeral(f"{peak_hour:02d}", 68)
-    parts.append(f'<g transform="translate({cx - digit_width / 2:.2f} {cy + 14})" fill="{ink}">{digits}</g>')
-    parts.append(
-        f'<text x="{cx}" y="{cy + 44}" text-anchor="middle" class="tiny">PEAK · KST</text>'
-    )
-    parts.append(f'<g class="hand"><circle cx="{cx}" cy="{cy - outer}" r="5" fill="{ink}"/></g>')
-    return "".join(parts), peak_hour
 
+    cx0, cx1 = 72, W - 36
+    cy_top, cy_bot = 88, 242
+    ch = cy_bot - cy_top
 
-def constellation(languages, theme):
-    named = [(name, share) for name, share in languages if share >= 0.005][:4]
-    if not named:
-        named = languages[:4]
-    unnamed = [(name, share) for name, share in languages if (name, share) not in named]
-    ink, label_color = theme["ink"], theme["label"]
-    if not named:
-        return "", []
-    top = named[0][1]
-    left, right = 860, 1460
-    heights = [148, 240, 178, 248]
-    points, stars, labels = [], [], []
-    for index, (name, share) in enumerate(named):
-        x = left + (right - left) * (index / (len(named) - 1) if len(named) > 1 else 0.5)
-        y = heights[index]
-        radius = 7 + 16 * math.sqrt(share / top)
-        points.append((x, y))
-        stars.append(
-            f'<g transform="translate({x:.2f} {y:.2f})"><path class="{"lead" if index == 0 else "star"}" '
-            f'fill="{ACCENT if index == 0 else ink}" style="animation-delay:calc(var(--t0,0s) - {index * 1.3:.1f}s)" '
-            f'd="{star_path(radius)}"/></g>'
-        )
-        base = y + 2.6 * radius + 30
-        labels.append(f'<text x="{x:.2f}" y="{base:.2f}" text-anchor="middle" class="label">{escape(name.upper())}</text>')
-        pct = max(1, round(share * 100))
-        digits, digit_width = numeral(f"{pct}%", 38)
-        labels.append(
-            f'<g transform="translate({x - digit_width / 2:.2f} {base + 46:.2f})" fill="{ink}">{digits}</g>'
-        )
-    sky = []
-    for name, share in unnamed:
-        seed = zlib.crc32(name.encode())
-        x, y = 840 + seed % 640, 56 + (seed >> 12) % 52
-        radius = 2.6 + 9 * math.sqrt(share)
-        sky.append(
-            f'<g transform="translate({x} {y})"><path class="star" fill="{ink}" opacity=".55" '
-            f'style="animation-delay:calc(var(--t0,0s) - {seed % 50 / 10}s)" d="{star_path(radius)}"/></g>'
-        )
-    line = "M" + "L".join(f"{x:.2f} {y:.2f}" for x, y in points)
-    thread = (
-        f'<path d="{line}" fill="none" stroke="{ink}" stroke-width="1.4" stroke-dasharray="2 9" '
-        'stroke-linecap="round" opacity=".48"/>'
-        f'<path class="bead" d="{line}" pathLength="100" fill="none" stroke="{ink}" stroke-width="4" '
-        'stroke-dasharray="1.5 200" stroke-linecap="round"/>'
-    )
-    return thread + "".join(sky) + "".join(stars) + "".join(labels), named
+    for frac, val in [(0.0, 0), (0.5, round(peak / 2)), (1.0, peak)]:
+        gy = cy_bot - frac * ch
+        dash = "" if frac == 0 else ' stroke-dasharray="4 6"'
+        el.append(f'<line x1="{cx0}" y1="{gy:.1f}" x2="{cx1}" y2="{gy:.1f}" stroke="{t["rule"]}" stroke-width="1"{dash} opacity=".75"/>')
+        el.append(mono_text(f"{val:02d}", 14, cx0 - 14, gy, t["muted"], align="right"))
 
+    slot = (cx1 - cx0) / 24
+    bar_w = slot * 0.62
+    for hr in range(24):
+        bx = cx0 + hr * slot + (slot - bar_w) / 2
+        bh = max(5.0, (hours[hr] / peak) * ch) if hours[hr] else 4.0
+        by = cy_bot - bh
+        is_peak = hr == peak_hour and hours[hr] > 0
+        fill = t["accent"] if is_peak else (t["ink"] if hours[hr] else t["rule"])
+        op = "1" if is_peak else (".84" if hours[hr] else ".60")
+        el.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bar_w:.1f}" height="{bh:.1f}" fill="{fill}" opacity="{op}"/>')
+        if hr % 3 == 0:
+            el.append(mono_text(f"{hr:02d}", 14, bx + bar_w / 2, cy_bot + 24, t["accent"] if is_peak else t["muted"], align="center"))
 
-def build(hours, languages, theme):
-    width, height = 1600, 560
-    dial_art, peak_hour = dial(hours, theme)
-    sky_art, named = constellation(languages, theme)
-    commits = sum(hours)
-    ink, label_color = theme["ink"], theme["label"]
-    css = (
-        f".label{{font:500 18px {MONO};letter-spacing:.12em;fill:{label_color}}}"
-        f".unit{{font:500 16px {MONO};letter-spacing:.1em;fill:{label_color}}}"
-        f".tiny{{font:500 13px {MONO};letter-spacing:.14em;fill:{label_color}}}"
-        ".star{transform-box:fill-box;transform-origin:center;animation:twinkle 6.5s ease-in-out infinite}"
-        ".lead{transform-box:fill-box;transform-origin:center;animation:twinkle 6.5s ease-in-out infinite}"
-        f".hand{{transform-origin:390px 250px;animation:sweep 24s linear var(--t0,0s) infinite}}"
-        ".bead{stroke-dashoffset:0;animation:thread 8s cubic-bezier(.6,0,.3,1) var(--t0,0s) infinite}"
-        "@keyframes twinkle{0%,100%{opacity:.55}50%{opacity:1}}"
-        "@keyframes sweep{to{transform:rotate(360deg)}}"
-        "@keyframes thread{0%{stroke-dashoffset:0}80%,100%{stroke-dashoffset:-100}}"
-    )
+    el.append(f'<line x1="0" y1="296" x2="{W}" y2="296" stroke="{t["rule"]}" stroke-width="1.2"/>')
+    el.append(mono_text("LANGUAGE DISTRIBUTION  //  PUBLIC REPOSITORIES BY CODE SIZE", 16, 28, 328, t["ink"], tracking=0.06))
+    el.append(mono_text("AUTO-UPDATED DAILY", 15, W - 28, 328, t["muted"], tracking=0.06, align="right"))
+
+    top = languages[:4]
+    other_share = max(0.0, 1.0 - sum(s for _, s in top))
+    entries = list(top)
+    if other_share >= 0.001:
+        entries.append(("Other", other_share))
+
+    if entries:
+        bar_x, bar_y, bar_w_total, bar_h = 28, 360, W - 56, 24
+        gap = 4
+        usable = bar_w_total - gap * (len(entries) - 1)
+        raw_widths = [max(14.0, share * usable) for _, share in entries]
+        scale = usable / sum(raw_widths)
+        widths = [w * scale for w in raw_widths]
+
+        ops = t["swatch_ops"]
+        swatches = [
+            (t["accent"], ops[0]),
+            (t["ink"], ops[1]),
+            (t["ink"], ops[2]),
+            (t["ink"], ops[3]),
+            (t["ink"], ops[4]),
+        ]
+        cur_x = bar_x
+        for idx, ((name, share), seg_w) in enumerate(zip(entries, widths)):
+            fill, op = swatches[idx % len(swatches)]
+            el.append(f'<rect x="{cur_x:.1f}" y="{bar_y}" width="{seg_w:.1f}" height="{bar_h}" fill="{fill}" opacity="{op}"/>')
+            cur_x += seg_w + gap
+
+        col_w = (W - 56) / len(entries)
+        for idx, (name, share) in enumerate(entries):
+            lx = 28 + idx * col_w
+            ly = 424
+            fill, op = swatches[idx % len(swatches)]
+            el.append(f'<rect x="{lx:.1f}" y="{ly - 7}" width="14" height="14" fill="{fill}" opacity="{op}" stroke="{t["rule"]}" stroke-width="1"/>')
+            el.append(mono_text(name.upper(), 17, lx + 24, ly, t["ink"], tracking=0.05))
+            el.append(mono_text(f"{share * 100:.1f}%", 17, lx + 24, ly + 26, t["accent"] if idx == 0 else t["muted"], tracking=0.04))
+
     summary = (
-        f"Of {commits} recent commits sampled from public repositories, most were made around {peak_hour:02d}:00 KST. "
-        "Languages by code size in public repositories: "
-        + (", ".join(f"{name} {max(1, round(share * 100))}%" for name, share in named) or "no named languages")
+        f"24-hour KST commit spectrum across {total_commits} recent commits sampled from public repositories "
+        f"(peak at {peak_hour:02d}:00 KST with {hours[peak_hour]} commits). Languages by code size: "
+        + (", ".join(f"{name} {share * 100:.1f}%" for name, share in entries) or "none")
         + ". Commit history is capped at 100 commits per repository."
     )
-    captions = (
-        f'<text x="390" y="{height - 24}" text-anchor="middle" class="unit">COMMITS BY HOUR · KST · {commits} RECENT COMMITS</text>'
-        f'<text x="1160" y="{height - 24}" text-anchor="middle" class="unit">LANGUAGES BY CODE SIZE · PUBLIC REPOSITORIES</text>'
-    )
-    return document(width, height, "Activity", summary, css, dial_art + sky_art + captions)
+    return document(W, H, "Telemetry", summary, "".join(el))
 
 
 def main():
@@ -246,7 +233,7 @@ def main():
     hours, languages = fetch()
     for theme_name, theme in THEMES.items():
         (output / f"habits-{theme_name}.svg").write_text(build(hours, languages, theme), encoding="utf-8")
-    print(f"Activity artwork refreshed for {LOGIN}: {sum(hours)} sampled commits")
+    print(f"Telemetry artwork refreshed for {LOGIN}: {sum(hours)} sampled commits")
 
 
 if __name__ == "__main__":

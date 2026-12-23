@@ -1,318 +1,273 @@
-"""Generate the profile's self-contained SVG artwork.
+"""Generate the profile's self-contained Hardware Datasheet SVG artwork.
 
-Display type is outlined from the included OFL fonts. The resulting SVGs need no
-webfont, raster image, or third-party service when GitHub renders them.
+Display and technical monospace type is outlined from the bundled OFL fonts
+(Space Grotesk and IBM Plex Mono) so GitHub renders every SVG identically with
+no webfont or third-party service dependency.
 """
 
 import json
-import math
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from fontkit import outline, outline_with_bounds
+from fontkit import outline_with_bounds
 
 
 ROOT = Path(__file__).resolve().parent.parent
-DISPLAY = "Italiana-Regular.ttf"
-EDITORIAL = "Forum-Regular.ttf"
+SANS_BOLD = "SpaceGrotesk-Bold.ttf"
+SANS_MED = "SpaceGrotesk-Medium.ttf"
+MONO_MED = "IBMPlexMono-Medium.ttf"
+MONO_REG = "IBMPlexMono-Regular.ttf"
 REDUCED = "@media (prefers-reduced-motion:reduce){*{animation:none!important}}"
+
 THEMES = {
-    "light": {"ink": "#15100f", "label": "#4a3f44", "paper": "#ffffff", "accent": "#e8232a"},
-    "dark": {"ink": "#f1ebe6", "label": "#b9aab1", "paper": "#0d1117", "accent": "#e8232a"},
+    "dark": {
+        "bg": "#0d1117",
+        "surface": "#161b22",
+        "ink": "#e6edf3",
+        "muted": "#8b949e",
+        "rule": "#30363d",
+        "grid": "#21262d",
+        "accent": "#f59e0b",
+        "arena_op": ".11",
+    },
+    "light": {
+        "bg": "#ffffff",
+        "surface": "#f6f8fa",
+        "ink": "#111827",
+        "muted": "#3f4750",
+        "rule": "#c5cdd6",
+        "grid": "#e5e9ef",
+        "accent": "#9a3412",
+        "arena_op": ".06",
+    },
 }
+
+SECTIONS = [
+    ("selected-work", "01", "SELECTED WORK", "04 PROJECTS"),
+    ("open-source", "02", "OPEN SOURCE", "02 UPSTREAM"),
+    ("telemetry", "03", "TELEMETRY & STACK", "KST · PUBLIC REPOS"),
+]
+
+ENTRIES = [
+    ("work-hermes-antigravity-acp", "01", "HERMES ANTIGRAVITY ACP", "PYTHON · ACP PLUGIN"),
+    ("work-hermes-kanban-capacity", "02", "HERMES KANBAN CAPACITY", "PYTHON · JS · SQLITE"),
+    ("work-multi-gpu-inference", "03", "MULTI-GPU INFERENCE RESEARCH", "3x RTX 5070 TI · BENCHMARK"),
+    ("work-ctrlhangul", "04", "CTRLHANGUL", "ANDROID · IME · PUBLIC GUIDE"),
+    ("contrib-hermes-agent", "01", "HERMES AGENT", "PR #153182 · PR #162480"),
+    ("contrib-strata", "02", "STRATA", "v0.1.30 · PR #129"),
+]
+
+
+def path_text(filename, text, size, x, y, fill, tracking=0.0, align="left", valign="baseline"):
+    d, w, _, b = outline_with_bounds(filename, text, size, tracking)
+    tx = x
+    if align == "right":
+        tx = x - w
+    elif align == "center":
+        tx = x - w / 2
+    ty = y
+    if valign == "middle" and b:
+        ty = y - (b[1] + b[3]) / 2
+    elif valign == "top" and b:
+        ty = y - b[1]
+    return f'<path transform="translate({tx:.2f} {ty:.2f})" d="{d}" fill="{fill}"/>', w
 
 
 def document(width, height, title, description, css, body):
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" role="img" aria-labelledby="title desc">\n'
         f'<title id="title">{escape(title)}</title><desc id="desc">{escape(description)}</desc>\n'
-        f'<style>{css}{REDUCED}</style>{body}\n</svg>\n'
+        f"<style>{css}{REDUCED}</style>{body}\n</svg>\n"
     )
 
 
-def label(x, y, text, theme, anchor="start", size=18):
-    return (
-        f'<text x="{x}" y="{y}" text-anchor="{anchor}" class="label" '
-        f'style="font-size:{size}px">{escape(text)}</text>'
-    )
-
-
-def spark(x, y, radius, color, delay=0):
-    d = (
-        f"M0 {-2.6 * radius:.2f}Q0 0 {radius:.2f} 0Q0 0 0 {2.6 * radius:.2f}"
-        f"Q0 0 {-radius:.2f} 0Q0 0 0 {-2.6 * radius:.2f}Z"
-    )
-    return (
-        f'<g transform="translate({x:.2f} {y:.2f})"><path class="spark" fill="{color}" d="{d}" '
-        f'style="animation-delay:calc(var(--t0,0s) - {delay}s)"/></g>'
-    )
-
-
-def centered_baseline(center_y, bounds):
-    if not bounds:
-        return center_y
-    return center_y - (bounds[1] + bounds[3]) / 2
-
-
-def tile(inner, theme):
-    return (
-        f'<rect width="56" height="56" rx="13" fill="{theme["ink"]}"/>'
-        f'<g transform="scale(0.875)" fill="none" stroke="{theme["paper"]}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">'
-        f'{inner}</g>'
-    )
-
-
-def gateway_badge(theme):
-    inner = (
-        '<path d="M14 34H50M20 34V22H44V34"/>'
-        '<circle cx="14" cy="34" r="4" fill="' + theme["paper"] + '" stroke="none"/>'
-        '<circle cx="50" cy="34" r="4" fill="' + theme["paper"] + '" stroke="none"/>'
-        '<circle cx="32" cy="17" r="3" fill="' + theme["accent"] + '" stroke="none"/>'
-    )
-    return tile(inner, theme)
-
-
-def kanban_badge(theme):
-    inner = (
-        '<path d="M16 16V48M32 16V48M48 16V48"/>'
-        '<path d="M16 25H27M32 36H43M48 22V31"/>'
-        '<circle cx="48" cy="45" r="3" fill="' + theme["accent"] + '" stroke="none"/>'
-    )
-    return tile(inner, theme)
-
-
-def gpu_badge(theme):
-    inner = (
-        '<path d="M12 20H52M12 32H52M12 44H52"/>'
-        '<circle cx="20" cy="20" r="3" fill="' + theme["paper"] + '" stroke="none"/>'
-        '<circle cx="38" cy="32" r="3" fill="' + theme["paper"] + '" stroke="none"/>'
-        '<circle cx="28" cy="44" r="3" fill="' + theme["accent"] + '" stroke="none"/>'
-    )
-    return tile(inner, theme)
-
-
-def keyboard_badge(theme):
-    inner = (
-        '<rect x="11" y="17" width="42" height="30" rx="4"/>'
-        '<path d="M18 25H22M28 25H32M38 25H42M18 33H22M28 33H32M38 33H42M23 41H41"/>'
-        '<rect x="37" y="31" width="8" height="8" rx="1" fill="' + theme["accent"] + '" stroke="none"/>'
-    )
-    return tile(inner, theme)
-
-
-def hermes_badge(theme):
-    inner = (
-        '<circle cx="32" cy="32" r="17"/><path d="M15 32H49M32 15V49"/>'
-        '<circle cx="32" cy="15" r="3" fill="' + theme["accent"] + '" stroke="none"/>'
-        '<circle cx="49" cy="32" r="3" fill="' + theme["paper"] + '" stroke="none"/>'
-    )
-    return tile(inner, theme)
-
-
-def strata_badge(theme):
-    inner = (
-        '<path d="M12 21L32 11L52 21L32 31Z M12 31L32 41L52 31M12 41L32 51L52 41"/>'
-        '<circle cx="32" cy="21" r="2.8" fill="' + theme["accent"] + '" stroke="none"/>'
-    )
-    return tile(inner, theme)
-
-
-PROJECTS = [
-    ("hermes-antigravity-acp", "HERMES ANTIGRAVITY ACP", gateway_badge),
-    ("hermes-kanban-capacity", "HERMES KANBAN CAPACITY", kanban_badge),
-    ("multi-gpu-inference", "MULTI-GPU INFERENCE", gpu_badge),
-    ("ctrlhangul", "CTRLHANGUL", keyboard_badge),
-]
-CONTRIBUTIONS = [
-    ("hermes-agent", "HERMES AGENT", hermes_badge),
-    ("strata", "STRATA", strata_badge),
-]
-SECTIONS = {
-    "selected-work": "Selected Work",
-    "open-source": "Open Source",
-    "stack": "Stack",
-    "activity": "Activity",
-    "find-me": "Find Me",
-}
-
-
-def section(slug, text, theme):
-    width, height, size = 1600, 140, 62
-    path, text_width, _, bounds = outline_with_bounds(EDITORIAL, text.upper(), size, tracking=0.18)
-    left, right = (width - text_width) / 2, (width + text_width) / 2
-    gap, y = 72, 70
+def hero(t):
+    W, H = 1600, 610
     css = (
-        ".spark{transform-box:fill-box;transform-origin:center;animation:twinkle 5.4s ease-in-out infinite}"
-        ".bead{stroke-dashoffset:-2;animation:travel 7s cubic-bezier(.6,0,.3,1) var(--t0,0s) infinite}"
-        "@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.55)}50%{opacity:1;transform:scale(1)}}"
-        "@keyframes travel{0%{stroke-dashoffset:4;opacity:0}8%{opacity:1}72%,100%{stroke-dashoffset:-104;opacity:1}}"
+        "@keyframes scan{0%{transform:translateX(0)}100%{transform:translateX(430px)}}"
+        "@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:.25}}"
+        ".cursor{animation:blink 2.4s steps(1) infinite}"
+        ".pulse{animation:scan 4.8s cubic-bezier(.4,0,.2,1) infinite}"
     )
-    rules = []
-    for x1, x2 in ((left - gap, 40), (right + gap, width - 40)):
-        line = f'd="M{x1:.2f} {y}H{x2}" fill="none"'
-        rules.append(f'<path {line} stroke="{theme["ink"]}" stroke-width="1.4" opacity=".28"/>')
-        rules.append(
-            f'<path class="bead" {line} stroke="{theme["accent"]}" pathLength="100" '
-            'stroke-dasharray="4 200" stroke-width="3.4" stroke-linecap="round"/>'
-        )
-    body = "".join(rules)
-    body += spark(left - gap / 2, y, 4.6, theme["ink"], 0)
-    body += spark(right + gap / 2, y, 4.6, theme["ink"], 2.7)
-    base_y = centered_baseline(y, bounds)
-    body += f'<path transform="translate({left:.2f} {base_y:.2f})" d="{path}" fill="{theme["ink"]}"/>'
-    return document(width, height, text, f"{text} section divider", css, body)
+    el = [
+        f'<line x1="0" y1="2" x2="{W}" y2="2" stroke="{t["ink"]}" stroke-width="3"/>',
+        f'<line x1="0" y1="54" x2="{W}" y2="54" stroke="{t["rule"]}" stroke-width="1.2"/>',
+        f'<line x1="0" y1="{H - 2}" x2="{W}" y2="{H - 2}" stroke="{t["rule"]}" stroke-width="1.5"/>',
+        f'<rect x="0" y="21" width="10" height="10" fill="{t["accent"]}"/>',
+        path_text(MONO_MED, "SPEC // GH-RHGO1749", 18, 22, 26, t["ink"], tracking=0.06, valign="middle")[0],
+    ]
 
+    active_p, active_w = path_text(MONO_MED, "ACTIVE", 17, W, 26, t["ink"], tracking=0.08, align="right", valign="middle")
+    dot_x = W - active_w - 22
+    el.append(active_p)
+    el.append(f'<rect class="cursor" x="{dot_x:.1f}" y="21" width="10" height="10" fill="{t["accent"]}"/>')
+    el.append(path_text(MONO_REG, "SEOUL · UTC+9", 17, dot_x - 28, 26, t["muted"], tracking=0.06, align="right", valign="middle")[0])
 
-def project(slug, text, badge, theme):
-    width, height, badge_size, gap = 1000, 96, 56, 24
-    size = 54
-    path, text_width, _, bounds = outline_with_bounds(EDITORIAL, text, size, tracking=0.09)
-    if text_width > 860:
-        size = size * 860 / text_width
-        path, text_width, _, bounds = outline_with_bounds(EDITORIAL, text, size, tracking=0.09)
-    content_width = badge_size + gap + text_width
-    x = (width - content_width) / 2
-    title_y = centered_baseline(height / 2, bounds)
-    body = f'<g transform="translate({x:.2f} {(height - badge_size) / 2:.2f})">{badge(theme)}</g>'
-    body += f'<path transform="translate({x + badge_size + gap:.2f} {title_y:.2f})" d="{path}" fill="{theme["ink"]}"/>'
-    return document(width, height, text, f"{text} project wordmark", "", body)
+    # Left identity column
+    el.append(path_text(SANS_BOLD, "GONUS", 156, -6, 108, t["ink"], tracking=-0.02, valign="top")[0])
+    el.append(path_text(MONO_MED, "INDEPENDENT AI SYSTEMS DEVELOPER", 21, 2, 254, t["accent"], tracking=0.08, valign="top")[0])
+    el.append(f'<line x1="0" y1="304" x2="860" y2="304" stroke="{t["rule"]}" stroke-width="1.2"/>')
 
+    specs = [
+        ("FOCUS", "Multi-GPU LLM Inference · Agent Infrastructure"),
+        ("OPS", "5y Air-Gapped Public-Sector Systems Operations"),
+        ("UPSTREAM", "Hermes Agent (2 Plugins) · Strata (v0.1.30)"),
+    ]
+    sy = 342
+    for idx, (key, val) in enumerate(specs):
+        el.append(path_text(MONO_MED, key, 17, 2, sy, t["muted"], tracking=0.08, valign="middle")[0])
+        el.append(path_text(SANS_MED, val, 24, 156, sy, t["ink"], tracking=0.0, valign="middle")[0])
+        if idx < len(specs) - 1:
+            el.append(f'<line x1="0" y1="{sy + 32}" x2="860" y2="{sy + 32}" stroke="{t["grid"]}" stroke-width="1"/>')
+        sy += 64
 
-def hero(theme):
-    width, height = 1600, 900
-    title_path, title_width, _, title_bounds = outline_with_bounds(DISPLAY, "GONUS", 210, tracking=0.14)
-    title_x = (width - title_width) / 2
-    title_y = centered_baseline(635, title_bounds)
-    ink, label_color, accent = theme["ink"], theme["label"], theme["accent"]
-    css = (
-        f".label{{font:500 18px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.14em;fill:{label_color}}}"
-        f".handle{{font:500 22px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.22em;fill:{ink}}}"
-        f".spark{{fill:{ink};transform-box:fill-box;transform-origin:center;animation:twinkle 6s ease-in-out infinite}}"
-        f".orbit{{fill:none;stroke:{ink};stroke-width:1.2;opacity:.28;stroke-dasharray:2 14;stroke-linecap:round;"
-        "transform-origin:800px 320px;animation:spin 180s linear var(--t0,0s) infinite}"
-        f".lane{{fill:none;stroke:{ink};stroke-width:1.5;stroke-dasharray:2 12;stroke-linecap:round;opacity:.42}}"
-        f".bead{{fill:none;stroke:{accent};stroke-width:4;stroke-linecap:round;animation:travel 8s cubic-bezier(.6,0,.3,1) var(--t0,0s) infinite}}"
-        "@keyframes twinkle{0%,100%{opacity:.08;transform:scale(.45)}50%{opacity:.9;transform:scale(1)}}"
-        "@keyframes spin{to{transform:rotate(360deg)}}"
-        "@keyframes travel{0%{stroke-dashoffset:0}80%,100%{stroke-dashoffset:-100}}"
-    )
-    defs = (
-        f'<radialGradient id="glow"><stop offset="0" stop-color="{accent}" stop-opacity=".65"/>'
-        f'<stop offset=".45" stop-color="{accent}" stop-opacity=".14"/><stop offset="1" stop-color="{accent}" stop-opacity="0"/></radialGradient>'
-    )
-    body = [f'<defs>{defs}</defs>']
-    # A quiet construction grid gives the vector artwork a systems-drawing feel.
-    for x in range(120, 1600, 80):
-        body.append(f'<path d="M{x} 120V500" stroke="{ink}" stroke-width="1" opacity=".055"/>')
-    for y in range(140, 501, 60):
-        body.append(f'<path d="M120 {y}H1480" stroke="{ink}" stroke-width="1" opacity=".055"/>')
-    body.append('<circle class="orbit" cx="800" cy="320" r="214"/>')
-    body.append('<circle class="orbit" cx="800" cy="320" r="154" style="animation-direction:reverse;animation-duration:240s"/>')
-    lane_y = [210, 320, 430]
-    node_x = [300, 520, 800, 1080, 1300]
-    for index, y in enumerate(lane_y):
-        body.append(f'<path class="lane" d="M300 {y}H1300" style="animation-delay:{index * 1.7}s"/>')
-        for node_index, x in enumerate(node_x):
-            color = accent if (index == 1 and node_index == 3) else ink
-            radius = 7 if (index == 1 and node_index == 3) else 5
-            body.append(f'<circle cx="{x}" cy="{y}" r="{radius}" fill="{color}" opacity="{.95 if color == accent else .72}"/>')
-    for x in (520, 800, 1080):
-        body.append(f'<path d="M{x} 210V430" stroke="{ink}" stroke-width="1" opacity=".18" stroke-dasharray="2 10"/>')
-    body.append('<path class="bead" d="M300 320H1300" pathLength="100" stroke-dasharray="2 200"/>')
-    body.append('<circle cx="1080" cy="320" r="92" fill="url(#glow)"/>')
-    for x, y, radius, delay in [(210, 160, 4.5, 0), (1390, 180, 5.5, 1.4), (260, 460, 3.5, 2.8), (1340, 470, 4, 4.1), (800, 115, 4.5, 5.2)]:
-        body.append(spark(x, y, radius, ink, delay))
-    body.append(f'<path transform="translate({title_x:.2f} {title_y:.2f})" d="{title_path}" fill="{ink}"/>')
-    body.append('<text x="800" y="772" text-anchor="middle" class="handle">@rhgo1749</text>')
-    body.append(label(40, 52, "AI SYSTEMS", theme))
-    body.append(label(1560, 52, "LLM INFRASTRUCTURE", theme, "end"))
-    body.append(label(40, 866, "SEOUL · KST", theme))
-    body.append(label(1560, 866, "PUBLIC REPOSITORIES", theme, "end"))
+    el.append(path_text(MONO_MED, "RELIABILITY  ·  REPRODUCIBILITY  ·  MEASURED WORKLOADS", 15, 2, 566, t["muted"], tracking=0.08, valign="middle")[0])
+
+    # Right schematic panel: 3x GPU Lane Topology + Shared Expert Arena
+    rx, ry, rw, rh = 920, 92, 680, 476
+    el.append(f'<rect x="{rx}" y="{ry}" width="{rw}" height="{rh}" fill="{t["surface"]}" stroke="{t["rule"]}" stroke-width="1.2"/>')
+    c = 14
+    for cx, cy, dx, dy in [(rx, ry, 1, 1), (rx + rw, ry, -1, 1), (rx, ry + rh, 1, -1), (rx + rw, ry + rh, -1, -1)]:
+        el.append(f'<path d="M{cx} {cy + dy * c}V{cy}H{cx + dx * c}" fill="none" stroke="{t["ink"]}" stroke-width="2.2"/>')
+
+    for gx in range(rx + 68, rx + rw, 68):
+        el.append(f'<line x1="{gx}" y1="{ry + 48}" x2="{gx}" y2="{ry + rh - 48}" stroke="{t["grid"]}" stroke-width="1"/>')
+    for gy in range(ry + 96, ry + rh - 48, 56):
+        el.append(f'<line x1="{rx + 24}" y1="{gy}" x2="{rx + rw - 24}" y2="{gy}" stroke="{t["grid"]}" stroke-width="1"/>')
+
+    el.append(path_text(MONO_MED, "FIG.01  3x GPU LANE TOPOLOGY", 15, rx + 24, ry + 26, t["muted"], tracking=0.06, valign="middle")[0])
+    el.append(path_text(MONO_MED, "3 x 262K", 15, rx + rw - 24, ry + 26, t["accent"], tracking=0.06, align="right", valign="middle")[0])
+    el.append(f'<line x1="{rx}" y1="{ry + 48}" x2="{rx + rw}" y2="{ry + 48}" stroke="{t["rule"]}" stroke-width="1"/>')
+
+    bus_x = rx + rw - 118
+    el.append(f'<rect x="{bus_x}" y="{ry + 76}" width="90" height="{rh - 152}" fill="none" stroke="{t["ink"]}" stroke-width="1.8"/>')
+    el.append(f'<rect x="{bus_x + 4}" y="{ry + 80}" width="82" height="{rh - 160}" fill="{t["accent"]}" opacity="{t["arena_op"]}"/>')
+    el.append(path_text(MONO_MED, "SHARED", 14, bus_x + 45, ry + 214, t["accent"], tracking=0.07, align="center", valign="middle")[0])
+    el.append(path_text(MONO_MED, "EXPERT", 14, bus_x + 45, ry + 238, t["ink"], tracking=0.07, align="center", valign="middle")[0])
+    el.append(path_text(MONO_MED, "ARENA", 14, bus_x + 45, ry + 262, t["ink"], tracking=0.07, align="center", valign="middle")[0])
+
+    lane_profiles = [
+        ("LANE 00", ry + 128, False, [18, 28, 22, 34, 24, 30, 16, 26, 32, 20, 28, 24, 30, 18, 26, 22]),
+        ("LANE 01", ry + 238, True,  [22, 38, 30, 44, 36, 46, 28, 42, 48, 34, 40, 36, 44, 30, 38, 32]),
+        ("LANE 02", ry + 348, False, [16, 24, 30, 20, 28, 22, 32, 18, 26, 30, 22, 28, 20, 26, 24, 18]),
+    ]
+    for label, ly, is_active, bars in lane_profiles:
+        stroke = t["accent"] if is_active else t["ink"]
+        el.append(path_text(MONO_MED, label, 15, rx + 24, ly, stroke, tracking=0.05, valign="middle")[0])
+        tx0, tx1 = rx + 114, bus_x - 16
+        el.append(f'<line x1="{tx0}" y1="{ly}" x2="{tx1}" y2="{ly}" stroke="{t["rule"]}" stroke-width="1.5"/>')
+        step = (tx1 - tx0 - 16) / len(bars)
+        for i, amp in enumerate(bars):
+            bx = tx0 + 10 + i * step
+            op = ".95" if is_active else ".52"
+            el.append(f'<rect x="{bx:.1f}" y="{ly - amp * 0.65:.1f}" width="6" height="{amp * 1.15:.1f}" fill="{stroke}" opacity="{op}"/>')
+        el.append(f'<line x1="{tx1}" y1="{ly}" x2="{bus_x}" y2="{ly}" stroke="{stroke}" stroke-width="2"/>')
+        el.append(f'<rect x="{bus_x - 4}" y="{ly - 4}" width="8" height="8" fill="{stroke}"/>')
+        if is_active:
+            el.append(f'<rect class="pulse" x="{tx0}" y="{ly - 3}" width="18" height="6" fill="{t["accent"]}"/>')
+
+    el.append(f'<line x1="{rx}" y1="{ry + rh - 48}" x2="{rx + rw}" y2="{ry + rh - 48}" stroke="{t["rule"]}" stroke-width="1"/>')
+    for idx, tick in enumerate(("0K", "64K", "128K", "196K", "262K")):
+        tx = rx + 114 + idx * 106
+        el.append(path_text(MONO_MED, tick, 13, tx, ry + rh - 24, t["muted"], tracking=0.05, valign="middle")[0])
+
     return document(
-        width,
-        height,
-        "GONUS — AI Systems Developer",
-        "A vector drawing of three GPU inference lanes, connected nodes, and the Gonus wordmark.",
+        W,
+        H,
+        "GONUS — Independent AI Systems Developer",
+        "Hardware datasheet hero plate featuring Gonus identity specs and a 3-lane multi-GPU shared expert arena schematic.",
         css,
-        "".join(body),
+        "".join(el),
     )
 
 
-def stack_mark(name, theme):
-    ink, accent = theme["ink"], theme["accent"]
-    frame = (
-        f'<rect x="28" y="28" width="104" height="104" rx="18" fill="none" stroke="{ink}" stroke-width="2.6"/>'
-        f'<circle cx="118" cy="42" r="3.8" fill="{accent}"/>'
+def section(num, title, meta_right, t):
+    W, H = 1600, 74
+    el = [
+        f'<rect x="0" y="14" width="54" height="40" fill="{t["accent"]}"/>',
+        path_text(MONO_MED, num, 22, 27, 34, t["bg"], tracking=0.04, align="center", valign="middle")[0],
+    ]
+    title_p, tw = path_text(SANS_BOLD, title, 34, 74, 34, t["ink"], tracking=0.05, valign="middle")
+    meta_p, mw = path_text(MONO_MED, meta_right, 16, W, 34, t["muted"], tracking=0.08, align="right", valign="middle")
+    el.append(title_p)
+    el.append(meta_p)
+    rx0 = 74 + tw + 28
+    rx1 = W - mw - 24
+    if rx1 > rx0 + 20:
+        el.append(f'<line x1="{rx0:.1f}" y1="34" x2="{rx1:.1f}" y2="34" stroke="{t["rule"]}" stroke-width="1.5"/>')
+    return document(W, H, title, f"{num} {title} section header", "", "".join(el))
+
+
+def entry_plate(code, title, tag, t):
+    W, H = 1600, 66
+    el = [
+        f'<line x1="0" y1="1" x2="{W}" y2="1" stroke="{t["grid"]}" stroke-width="1.2"/>',
+        path_text(MONO_MED, code, 21, 0, 36, t["accent"], tracking=0.06, valign="middle")[0],
+        f'<line x1="56" y1="19" x2="56" y2="53" stroke="{t["rule"]}" stroke-width="1.5"/>',
+        path_text(SANS_BOLD, title, 34, 78, 36, t["ink"], tracking=0.01, valign="middle")[0],
+    ]
+    _, tag_w = path_text(MONO_MED, tag, 15, 0, 0, t["muted"], tracking=0.06)
+    bw = tag_w + 26
+    bx = W - bw
+    el.append(f'<rect x="{bx:.1f}" y="19" width="{bw:.1f}" height="34" fill="{t["surface"]}" stroke="{t["rule"]}" stroke-width="1.2"/>')
+    el.append(path_text(MONO_MED, tag, 15, bx + bw / 2, 36, t["muted"], tracking=0.06, align="center", valign="middle")[0])
+    return document(W, H, title, f"{code} {title} datasheet header", "", "".join(el))
+
+
+def capability_strip(t):
+    W, H = 1600, 118
+    cols = [
+        ("PYTHON", "Agents · Plugins · Benchmarks"),
+        ("C++", "LLM Inference · Native Drivers"),
+        ("JAVASCRIPT", "Desktop UI · Telemetry Views"),
+        ("SHELL / LINUX", "Air-Gap Ops · Automation"),
+    ]
+    cw = W / len(cols)
+    el = [f'<rect x="0" y="0" width="{W}" height="{H}" fill="{t["surface"]}" stroke="{t["rule"]}" stroke-width="1.2"/>']
+    for idx, (lang, desc) in enumerate(cols):
+        x = idx * cw
+        if idx > 0:
+            el.append(f'<line x1="{x:.1f}" y1="0" x2="{x:.1f}" y2="{H}" stroke="{t["rule"]}" stroke-width="1.2"/>')
+        el.append(f'<rect x="{x + 24:.1f}" y="26" width="8" height="8" fill="{t["accent"] if idx == 0 else t["ink"]}"/>')
+        el.append(path_text(MONO_MED, lang, 21, x + 42, 30, t["ink"], tracking=0.06, valign="middle")[0])
+        el.append(path_text(SANS_MED, desc, 21, x + 24, 78, t["muted"], tracking=0.0, valign="middle")[0])
+    return document(W, H, "Core Stack", "Four-column capability strip for Python, C++, JavaScript, and Shell/Linux.", "", "".join(el))
+
+
+def export_mono_glyphs():
+    """Export ASCII + middot IBM Plex Mono outlines so stdlib Actions builds need no font deps."""
+    charset = [chr(c) for c in range(32, 127)] + ["·"]
+    glyphs = {}
+    for ch in charset:
+        d, w, _, b = outline_with_bounds(MONO_MED, ch, 1000)
+        glyphs[ch] = {
+            "d": d,
+            "advance": round(w, 2),
+            "bounds": [round(v, 2) for v in b] if b else None,
+        }
+    (ROOT / "tools" / "mono_glyphs.json").write_text(
+        json.dumps(glyphs, separators=(",", ":")) + "\n", encoding="utf-8"
     )
-    if name == "python":
-        glyph = (
-            f'<path d="M56 54H84V68H68V82H56V96H84" fill="none" stroke="{ink}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>'
-            f'<path d="M104 106H76V92H92V78H104V64H76" fill="none" stroke="{ink}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>'
-        )
-    elif name == "javascript":
-        path, text_width, _, bounds = outline_with_bounds(EDITORIAL, "JS", 50, tracking=0.05)
-        base_y = centered_baseline(82, bounds)
-        glyph = f'<path transform="translate({80 - text_width / 2:.2f} {base_y:.2f})" d="{path}" fill="{ink}"/>'
-    elif name == "cpp":
-        path, text_width, _, bounds = outline_with_bounds(EDITORIAL, "C++", 40, tracking=0.02)
-        base_y = centered_baseline(82, bounds)
-        glyph = f'<path transform="translate({80 - text_width / 2:.2f} {base_y:.2f})" d="{path}" fill="{ink}"/>'
-    else:
-        glyph = (
-            f'<path d="M52 66L70 80L52 94M80 94H108" fill="none" stroke="{ink}" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>'
-        )
-    return frame + glyph
-
-
-STACK_LABELS = {
-    "python": "PYTHON",
-    "javascript": "JAVASCRIPT",
-    "cpp": "C++",
-    "shell": "SHELL",
-}
-
-
-def stack_icon(name, theme):
-    css = (
-        f".spark{{fill:{theme['ink']};transform-box:fill-box;transform-origin:center;animation:twinkle 6s ease-in-out infinite}}"
-        "@keyframes twinkle{0%,100%{opacity:.1;transform:scale(.45)}50%{opacity:.9;transform:scale(1)}}"
-    )
-    label_text = STACK_LABELS[name]
-    body = stack_mark(name, theme)
-    body += spark(140, 42, 3, theme["ink"], 1.2)
-    body += spark(20, 122, 2.4, theme["ink"], 4.1)
-    body += (
-        f'<text x="80" y="182" text-anchor="middle" fill="{theme["label"]}" '
-        'style="font:500 13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.16em">'
-        f'{escape(label_text)}</text>'
-    )
-    return document(160, 192, label_text, f"{label_text} stack mark", css, body)
-
-
-def export_digits():
-    digits = {}
-    for char in "0123456789,%":
-        path, width, _ = outline(EDITORIAL, char, 1000)
-        digits[char] = {"d": path, "advance": width}
-    (ROOT / "tools" / "digits.json").write_text(json.dumps(digits, indent=2) + "\n", encoding="utf-8")
 
 
 def main():
     assets = ROOT / "assets"
-    (assets / "type").mkdir(parents=True, exist_ok=True)
-    (assets / "icons").mkdir(parents=True, exist_ok=True)
-    export_digits()
+    (assets / "sections").mkdir(parents=True, exist_ok=True)
+    (assets / "entries").mkdir(parents=True, exist_ok=True)
+    export_mono_glyphs()
+
     for theme_name, theme in THEMES.items():
         (assets / f"hero-{theme_name}.svg").write_text(hero(theme), encoding="utf-8")
-        for slug, text in SECTIONS.items():
-            (assets / "type" / f"{slug}-{theme_name}.svg").write_text(section(slug, text, theme), encoding="utf-8")
-        for slug, text, badge in PROJECTS:
-            (assets / "type" / f"work-{slug}-{theme_name}.svg").write_text(project(slug, text, badge, theme), encoding="utf-8")
-        for slug, text, badge in CONTRIBUTIONS:
-            (assets / "type" / f"contrib-{slug}-{theme_name}.svg").write_text(project(slug, text, badge, theme), encoding="utf-8")
-        for name in ("python", "javascript", "cpp", "shell"):
-            (assets / "icons" / f"{name}-{theme_name}.svg").write_text(stack_icon(name, theme), encoding="utf-8")
-    print(f"Generated profile artwork in {assets}")
+        (assets / f"stack-{theme_name}.svg").write_text(capability_strip(theme), encoding="utf-8")
+        for slug, num, title, meta_right in SECTIONS:
+            (assets / "sections" / f"{slug}-{theme_name}.svg").write_text(
+                section(num, title, meta_right, theme), encoding="utf-8"
+            )
+        for slug, code, title, tag in ENTRIES:
+            (assets / "entries" / f"{slug}-{theme_name}.svg").write_text(
+                entry_plate(code, title, tag, theme), encoding="utf-8"
+            )
+    print(f"Generated datasheet artwork in {assets}")
 
 
 if __name__ == "__main__":

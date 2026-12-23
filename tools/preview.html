@@ -4,28 +4,31 @@
 <title>Gonus profile README preview</title>
 <base href="../">
 <style>
-  :root { color-scheme: light dark; --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --link: #0969da; --line: #d0d7de; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0d1117; --fg: #f0f6fc; --muted: #9198a1; --link: #4493f8; --line: #30363d; }
-  }
+  :root { color-scheme: light dark; --bg: #ffffff; --fg: #1f2328; --muted: #57606a; --link: #9a3412; --line: #d0d7de; }
+  :root[data-theme="dark"] { --bg: #0d1117; --fg: #e6edf3; --muted: #8b949e; --link: #f59e0b; --line: #30363d; }
   body { margin: 0; background: var(--bg); color: var(--fg); }
-  header { max-width: 846px; margin: 0 auto; padding: 18px 24px 0; display: flex; gap: 8px; align-items: center; font: 14px ui-monospace, monospace; }
+  header { max-width: 846px; margin: 0 auto; padding: 18px 24px 0; display: flex; gap: 8px; align-items: center; font: 13px ui-monospace, monospace; }
   header span { color: var(--muted); margin-right: auto; }
-  button { color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; cursor: pointer; }
-  main { max-width: 846px; margin: 0 auto; padding: 24px; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
-  p { margin: 0 0 16px; }
-  img { max-width: 100%; box-sizing: content-box; }
+  button { color: var(--fg); background: transparent; border: 1px solid var(--line); border-radius: 4px; padding: 5px 10px; cursor: pointer; font: inherit; }
+  main { max-width: 846px; margin: 0 auto; padding: 24px; font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif; }
+  p { margin: 0 0 14px; }
+  img { max-width: 100%; display: block; box-sizing: content-box; }
   a { color: var(--link); text-decoration: none; }
   a:hover { text-decoration: underline; }
-  code { padding: .2em .4em; font: 85% ui-monospace, SFMono-Regular, Menlo, monospace; background: #818b981f; border-radius: 6px; }
-  hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
-  sub { color: var(--muted); }
+  code { padding: .15em .35em; font: 85% ui-monospace, SFMono-Regular, Menlo, monospace; background: #818b981f; border-radius: 4px; }
+  hr { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
+  sub { color: var(--muted); font-size: 13px; }
 </style>
-<header><span>README.md · GitHub profile column</span><button data-theme="light">Light</button><button data-theme="dark">Dark</button></header>
+<header>
+  <span>Hardware Datasheet · GitHub profile column</span>
+  <button data-theme="light">Light</button>
+  <button data-theme="dark">Dark</button>
+</header>
 <main id="readme"></main>
 <script>
   const params = new URLSearchParams(location.search);
   let theme = params.get("theme") || "light";
+  const file = params.get("file") || "README.md";
   // Render only this repository's own README after removing active content.
   function sanitize(html) {
     const doc = new DOMParser().parseFromString(html, "text/html");
@@ -43,23 +46,23 @@
     return doc.body.innerHTML;
   }
   function themed(html) {
-    if (!theme) return html;
     return html.replace(/<picture>([\s\S]*?)<\/picture>/g, (block) => {
-      const source = block.match(new RegExp(`srcset="([^"]+)-${theme}\\.svg"`));
+      const source = block.match(/srcset="([^"]+)-dark\.svg"/);
       const image = block.match(/<img[^>]+>/);
       if (!source || !image) return block;
       return image[0].replace(/src="[^"]+"/, `src="${source[1]}-${theme}.svg"`);
     });
   }
   async function render() {
-    const response = await fetch("README.md", { cache: "no-store" });
+    document.documentElement.dataset.theme = theme;
+    const response = await fetch(file, { cache: "no-store" });
     const html = await response.text();
     document.getElementById("readme").innerHTML = themed(sanitize(html));
   }
   document.querySelectorAll("button").forEach((button) => {
     button.addEventListener("click", () => {
       theme = button.dataset.theme;
-      history.replaceState(null, "", `?theme=${theme}`);
+      history.replaceState(null, "", `?theme=${theme}&file=${encodeURIComponent(file)}`);
       render();
     });
   });
