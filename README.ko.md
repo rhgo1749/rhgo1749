@@ -17,7 +17,7 @@
 <sub><a href="https://github.com/rhgo1749/qwen3.8-flash-next-strata-gpu-per-lane-recipe">저장소 →</a></sub></p>
 <p><a href="https://rhgo1749.github.io/ctrlhangul/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/entries/work-ctrlhangul-dark.svg"><img src="assets/entries/work-ctrlhangul-light.svg" width="100%" alt="CtrlHangul"></picture></a><br>
 한영 입력과 AI 기반 개발 과정의 마찰을 줄이기 위해 설계한 Android 개발자 키보드.<br>
-<sub><a href="https://rhgo1749.github.io/ctrlhangul/">웹사이트 →</a> &nbsp;·&nbsp; <a href="https://github.com/rhgo1749/ctrlhangul">저장소 →</a></sub></p>
+<sub><a href="https://rhgo1749.github.io/ctrlhangul/">웹사이트 →</a> &nbsp;·&nbsp; <a href="https://play.google.com/store/apps/details?id=com.h4v3fun.ctrlhangul">Google Play →</a></sub></p>
 
 <br>
 

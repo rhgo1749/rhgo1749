@@ -17,7 +17,7 @@
 <sub><a href="https://github.com/rhgo1749/qwen3.8-flash-next-strata-gpu-per-lane-recipe">仓库 →</a></sub></p>
 <p><a href="https://rhgo1749.github.io/ctrlhangul/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/entries/work-ctrlhangul-dark.svg"><img src="assets/entries/work-ctrlhangul-light.svg" width="100%" alt="CtrlHangul"></picture></a><br>
 旨在降低韩英输入及 AI 辅助开发过程中操作摩擦的 Android 开发者键盘。<br>
-<sub><a href="https://rhgo1749.github.io/ctrlhangul/">网站 →</a> &nbsp;·&nbsp; <a href="https://github.com/rhgo1749/ctrlhangul">仓库 →</a></sub></p>
+<sub><a href="https://rhgo1749.github.io/ctrlhangul/">网站 →</a> &nbsp;·&nbsp; <a href="https://play.google.com/store/apps/details?id=com.h4v3fun.ctrlhangul">Google Play →</a></sub></p>
 
 <br>
 

@@ -13,6 +13,7 @@ BASE = "https://github.com/rhgo1749/rhgo1749"
 EMAIL = "rhtlemfwkd@gmail.com"
 COFFEE = "https://buymeacoffee.com/h4v3fun"
 CTRLHANGUL = "https://rhgo1749.github.io/ctrlhangul/"
+CTRLHANGUL_PLAY = "https://play.google.com/store/apps/details?id=com.h4v3fun.ctrlhangul"
 
 LANGUAGES = [
     ("en", "EN", "README.md"),
@@ -61,7 +62,7 @@ PAGES = {
                 "desc": "An Android keyboard designed to reduce friction between Korean/English input and AI-assisted development.",
                 "links": [
                     ("Website →", CTRLHANGUL),
-                    ("Repository →", "https://github.com/rhgo1749/ctrlhangul"),
+                    ("Google Play →", CTRLHANGUL_PLAY),
                 ],
             },
         ],
@@ -123,7 +124,7 @@ PAGES = {
                 "desc": "한영 입력과 AI 기반 개발 과정의 마찰을 줄이기 위해 설계한 Android 개발자 키보드.",
                 "links": [
                     ("웹사이트 →", CTRLHANGUL),
-                    ("저장소 →", "https://github.com/rhgo1749/ctrlhangul"),
+                    ("Google Play →", CTRLHANGUL_PLAY),
                 ],
             },
         ],
@@ -185,7 +186,7 @@ PAGES = {
                 "desc": "旨在降低韩英输入及 AI 辅助开发过程中操作摩擦的 Android 开发者键盘。",
                 "links": [
                     ("网站 →", CTRLHANGUL),
-                    ("仓库 →", "https://github.com/rhgo1749/ctrlhangul"),
+                    ("Google Play →", CTRLHANGUL_PLAY),
                 ],
             },
         ],
@@ -247,7 +248,7 @@ PAGES = {
                 "desc": "韓国語・英語の入力と AI 支援開発における操作負荷を軽減するために設計した Android 開発者向けキーボード。",
                 "links": [
                     ("ウェブサイト →", CTRLHANGUL),
-                    ("リポジトリ →", "https://github.com/rhgo1749/ctrlhangul"),
+                    ("Google Play →", CTRLHANGUL_PLAY),
                 ],
             },
         ],

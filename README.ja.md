@@ -17,7 +17,7 @@
 <sub><a href="https://github.com/rhgo1749/qwen3.8-flash-next-strata-gpu-per-lane-recipe">リポジトリ →</a></sub></p>
 <p><a href="https://rhgo1749.github.io/ctrlhangul/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/entries/work-ctrlhangul-dark.svg"><img src="assets/entries/work-ctrlhangul-light.svg" width="100%" alt="CtrlHangul"></picture></a><br>
 韓国語・英語の入力と AI 支援開発における操作負荷を軽減するために設計した Android 開発者向けキーボード。<br>
-<sub><a href="https://rhgo1749.github.io/ctrlhangul/">ウェブサイト →</a> &nbsp;·&nbsp; <a href="https://github.com/rhgo1749/ctrlhangul">リポジトリ →</a></sub></p>
+<sub><a href="https://rhgo1749.github.io/ctrlhangul/">ウェブサイト →</a> &nbsp;·&nbsp; <a href="https://play.google.com/store/apps/details?id=com.h4v3fun.ctrlhangul">Google Play →</a></sub></p>
 
 <br>
 

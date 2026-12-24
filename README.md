@@ -17,7 +17,7 @@ Investigating memory sharing and workload-dependent trade-offs between independe
 <sub><a href="https://github.com/rhgo1749/qwen3.8-flash-next-strata-gpu-per-lane-recipe">Repository →</a></sub></p>
 <p><a href="https://rhgo1749.github.io/ctrlhangul/"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/entries/work-ctrlhangul-dark.svg"><img src="assets/entries/work-ctrlhangul-light.svg" width="100%" alt="CtrlHangul"></picture></a><br>
 An Android keyboard designed to reduce friction between Korean/English input and AI-assisted development.<br>
-<sub><a href="https://rhgo1749.github.io/ctrlhangul/">Website →</a> &nbsp;·&nbsp; <a href="https://github.com/rhgo1749/ctrlhangul">Repository →</a></sub></p>
+<sub><a href="https://rhgo1749.github.io/ctrlhangul/">Website →</a> &nbsp;·&nbsp; <a href="https://play.google.com/store/apps/details?id=com.h4v3fun.ctrlhangul">Google Play →</a></sub></p>
 
 <br>
 
